@@ -16,6 +16,7 @@ const KEYWORDS  = (process.env.KEYWORDS || "code, gil2-cards, gil2cards, gil2 ca
 const EXTRA     = (process.env.EXTRA_USERS || "nightbot, streamelements, moobot, fossabot, wizebot")
                     .toLowerCase().split(",").map(s => s.trim()).filter(Boolean);
 const START_PING = (process.env.NOTIFY_START || "true") === "true";
+const DEBUG = (process.env.DEBUG || "true") === "true";   // journalise les messages de staff + badges (logs only)
 
 const DISCORD_WEBHOOK = process.env.DISCORD_WEBHOOK;        // optionnel : URL de webhook Discord
 const DISCORD_USER    = process.env.DISCORD_USER_ID;       // optionnel : pour un @mention sur les codes
@@ -237,7 +238,12 @@ function handleLine(line) {
   if (cmd === "PRIVMSG") {
     msgCount++;
     let t = text; if (t.startsWith("\u0001ACTION ")) t = t.slice(8, -1);
-    hit = analyse(tags["display-name"] || prefix.split("!")[0], t, tags, false);
+    const name = tags["display-name"] || prefix.split("!")[0];
+    // DIAGNOSTIC : journalise tout message de staff (streamer/modo/VIP) avec ses badges, même sans code.
+    const b = tags.badges || "";
+    if (DEBUG && (/(^|,)(broadcaster|moderator|vip)\//.test(b) || tags.mod === "1" || CHANNELS.includes(name.toLowerCase())))
+      console.log(`[DBG] ${name} badges="${b}" mod=${tags.mod || "0"} : ${t}`);
+    hit = analyse(name, t, tags, false);
   } else if (cmd === "USERNOTICE" && text) {
     msgCount++;
     hit = analyse(tags["display-name"] || tags.login || "annonce", text, tags, tags["msg-id"] === "announcement");
