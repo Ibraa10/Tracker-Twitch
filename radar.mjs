@@ -138,10 +138,9 @@ function pickFresh(codes) {
   return out;
 }
 export function analyse(user, text, tags = {}, isAnnouncement = false) {
-  // On analyse le propriétaire du chat (broadcaster) ET les modérateurs de la chaîne — car sur le
-  // stream de Gil les codes semblent postés par un modo, pas par Gil lui-même. Les simples VIP et
-  // les spectateurs restent ignorés (c'était la source de « evatop1 »). Les filtres plus bas enlèvent le bruit.
-  const isStreamer = /(^|,)(broadcaster|moderator)\//.test(tags.badges || "") || tags.mod === "1";
+  // On n'analyse QUE le propriétaire du chat (badge broadcaster). Les modos, VIP et spectateurs
+  // sont ignorés — ils étaient la source des faux positifs (evatop1, Gil2noel…).
+  const isStreamer = /(^|,)broadcaster\//.test(tags.badges || "");
   if (!isStreamer) return null;
   console.log(`· ${user}: ${text}`);   // trace des messages des streamers dans les logs
   const original = text;
@@ -313,16 +312,17 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split("/").pop()
     }
     // On écoute pendant TOUTE la fenêtre, que le live soit détecté ou non (dépôt public = minutes illimitées).
     // La détection de live ne sert plus qu'à envoyer la notif « en live » — si elle rate, les codes passent quand même.
-    const { live, fresh } = await liveChannels();
+    const { live } = await liveChannels();
     const notified = new Set();   // chaînes pour lesquelles on a déjà envoyé « en live »
     async function announce(ch) {
       notified.add(ch);
       console.log(`🔴 En live : ${nameOf(ch)}`);
       await push({ title: `🔴 ${nameOf(ch)} en live`, message: "Le radar écoute le chat, tu seras prévenu dès qu'un code tombe.", priority: "high", tags: "red_circle", click: `https://www.twitch.tv/${ch}` });
     }
-    // Au démarrage : on notifie seulement un live qui vient de commencer (<15 min).
-    // Un live déjà en cours depuis des heures a déjà été annoncé par un run précédent → on le note sans re-notifier.
-    for (const ch of live) { if (fresh.has(ch)) await announce(ch); else notified.add(ch); }
+    // Au démarrage : on annonce tout live déjà en cours, pour que tu reçoives la notif même si le
+    // run a pris le relais au milieu du live. (Sur un très long stream >~5h45, un nouveau run peut
+    // donc renvoyer « en live » une fois ; c'est le compromis pour ne jamais rater l'annonce.)
+    for (const ch of live) await announce(ch);
     if (live.length === 0) console.log("Personne détecté en live pour l'instant — on écoute quand même.");
     // Surveille les passages hors-ligne → en-ligne pour notifier, SANS jamais couper l'écoute.
     setInterval(async () => {
