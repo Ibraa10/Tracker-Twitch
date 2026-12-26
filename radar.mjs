@@ -138,10 +138,10 @@ function pickFresh(codes) {
   return out;
 }
 export function analyse(user, text, tags = {}, isAnnouncement = false) {
-  // On n'analyse QUE le propriétaire du chat en cours (badge broadcaster) : sur la chaîne de Gil,
-  // seul Gil ; sur celle d'Edouardo, seul Edouardo. Un streamer invité dans le chat de l'autre,
-  // les modos, les VIP et les bots sont tous ignorés.
-  const isStreamer = /(^|,)broadcaster\//.test(tags.badges || "");
+  // On analyse le propriétaire du chat (broadcaster) ET les modérateurs de la chaîne — car sur le
+  // stream de Gil les codes semblent postés par un modo, pas par Gil lui-même. Les simples VIP et
+  // les spectateurs restent ignorés (c'était la source de « evatop1 »). Les filtres plus bas enlèvent le bruit.
+  const isStreamer = /(^|,)(broadcaster|moderator)\//.test(tags.badges || "") || tags.mod === "1";
   if (!isStreamer) return null;
   console.log(`· ${user}: ${text}`);   // trace des messages des streamers dans les logs
   const original = text;
